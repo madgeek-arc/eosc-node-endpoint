@@ -41,6 +41,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -84,6 +86,8 @@ public class FileBackedEndpointService implements EndpointService {
     }
 
     public synchronized NodeCapabilities update(NodeCapabilities capabilities) {
+        rejectBlank(capabilities.getNodeEndpoint(), "node_endpoint");
+        validateFields(capabilities);
         assignMissingIds(capabilities);
         validateUniqueIds(capabilities);
         NodeCapabilities writtenCapabilities = writeFile(capabilities);
@@ -131,6 +135,44 @@ public class FileBackedEndpointService implements EndpointService {
             }
         }
         return assigned;
+    }
+
+    private void validateFields(NodeCapabilities capabilities) {
+        if (capabilities.getCapabilities() == null) {
+            return;
+        }
+
+        List<Capability> entries = capabilities.getCapabilities();
+        Set<String> types = new HashSet<>();
+        for (int i = 0; i < entries.size(); i++) {
+            Capability capability = entries.get(i);
+            if (capability == null) {
+                continue;
+            }
+            if (capability.getCapabilityType() == null || capability.getCapabilityType().isBlank()) {
+                throw new InvalidCapabilitiesException("capabilities[" + i + "].capability_type is required");
+            }
+            if (capability.getEndpoint() == null || capability.getEndpoint().toString().isBlank()) {
+                throw new InvalidCapabilitiesException("capabilities[" + i + "].endpoint is required");
+            }
+
+            String prefix = "capabilities[" + i + "].";
+            String type = capability.getCapabilityType().trim();
+            if (!types.add(type.toLowerCase(Locale.ROOT))) {
+                throw new InvalidCapabilitiesException(prefix + "capability_type repeats an earlier entry: " + type);
+            }
+
+            rejectBlank(capability.getVersion(), prefix + "version");
+            rejectBlank(capability.getApiSpec(), prefix + "api_spec");
+            rejectBlank(capability.getProtocol(), prefix + "protocol");
+            rejectBlank(capability.getStatus(), prefix + "status");
+        }
+    }
+
+    private void rejectBlank(Object value, String field) {
+        if (value != null && value.toString().isBlank()) {
+            throw new InvalidCapabilitiesException(field + " must not be empty; use null or omit it");
+        }
     }
 
     private void validateUniqueIds(NodeCapabilities capabilities) {

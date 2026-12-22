@@ -75,7 +75,7 @@ class FileBackedEndpointServiceTest {
     }
 
     @Test
-    void getPreservesNullProtocolAndStatusFromStoredJson() throws IOException {
+    void getAppliesDefaultsToNullProtocolAndStatusInStoredJson() throws IOException {
         Path file = tempDir.resolve("capabilities.json");
         Files.writeString(file, """
                 {
@@ -93,8 +93,8 @@ class FileBackedEndpointServiceTest {
 
         Capability capability = service.get().getCapabilities().getFirst();
 
-        assertNull(capability.getProtocol());
-        assertNull(capability.getStatus());
+        assertEquals("REST", capability.getProtocol());
+        assertEquals("OPERATIONAL", capability.getStatus());
     }
 
     @Test
@@ -296,6 +296,69 @@ class FileBackedEndpointServiceTest {
         NodeCapabilities result = service.update(payloadWith(null, capability("test", "https://node.eosc-beyond.eu/api/test")));
 
         assertNotNull(result.getCapabilities().get(1).getId());
+    }
+
+    @Test
+    void updateRejectsMissingOrBlankRequiredFields() {
+        Path file = tempDir.resolve("capabilities.json");
+        EndpointService service = new FileBackedEndpointService(file.toString(), objectMapper);
+        String endpoint = "https://node.eosc-beyond.eu/api/test";
+
+        assertRejected(service, capability(null, endpoint), "capabilities[0].capability_type is required");
+        assertRejected(service, capability("  ", endpoint), "capabilities[0].capability_type is required");
+        assertRejected(service, capability("test", null), "capabilities[0].endpoint is required");
+        assertRejected(service, capability("test", ""), "capabilities[0].endpoint is required");
+        assertFalse(Files.exists(file));
+    }
+
+    @Test
+    void updateRejectsEmptyStringsButAcceptsNulls() throws IOException {
+        Path file = tempDir.resolve("capabilities.json");
+        EndpointService service = new FileBackedEndpointService(file.toString(), objectMapper);
+
+        for (String field : List.of("version", "api_spec", "protocol", "status")) {
+            for (String blank : List.of("", "  ")) {
+                if (field.equals("api_spec") && !blank.isEmpty()) {
+                    continue; // not a valid URI, so it fails while the JSON is read
+                }
+                Capability capability = objectMapper.readValue("""
+                        {"capability_type":"test","endpoint":"https://node.eosc-beyond.eu/api/test","%s":"%s"}
+                        """.formatted(field, blank), Capability.class);
+                assertRejected(service, capability,
+                        "capabilities[0]." + field + " must not be empty; use null or omit it");
+            }
+        }
+
+        NodeCapabilities emptyNodeEndpoint = new NodeCapabilities();
+        emptyNodeEndpoint.setNodeEndpoint(URI.create(""));
+        assertThrows(InvalidCapabilitiesException.class, () -> service.update(emptyNodeEndpoint));
+        assertFalse(Files.exists(file));
+
+        Capability nulls = capability("test", "https://node.eosc-beyond.eu/api/test");
+        nulls.setProtocol((String) null);
+        nulls.setStatus((String) null);
+        assertDoesNotThrow(() -> service.update(payloadWith(nulls)));
+    }
+
+    @Test
+    void updateRejectsRepeatedCapabilityType() {
+        Path file = tempDir.resolve("capabilities.json");
+        EndpointService service = new FileBackedEndpointService(file.toString(), objectMapper);
+        NodeCapabilities payload = payloadWith(
+                capability("AAI", "https://node.eosc-beyond.eu/first"),
+                capability(" aai ", "https://node.eosc-beyond.eu/second"));
+
+        InvalidCapabilitiesException exception =
+                assertThrows(InvalidCapabilitiesException.class, () -> service.update(payload));
+
+        assertEquals("capabilities[1].capability_type repeats an earlier entry: aai", exception.getMessage());
+        assertFalse(Files.exists(file));
+    }
+
+    private static void assertRejected(EndpointService service, Capability capability, String message) {
+        InvalidCapabilitiesException exception = assertThrows(InvalidCapabilitiesException.class,
+                () -> service.update(payloadWith(capability)));
+        assertEquals(message, exception.getMessage());
     }
 
     private static Capability capability(String type, String endpoint) {
