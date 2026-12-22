@@ -355,6 +355,25 @@ class FileBackedEndpointServiceTest {
         assertFalse(Files.exists(file));
     }
 
+    @Test
+    void updateRejectsTypeChangeForExistingId() throws IOException {
+        Path file = tempDir.resolve("capabilities.json");
+        EndpointService service = new FileBackedEndpointService(file.toString(), objectMapper);
+        String endpoint = "https://node.eosc-beyond.eu/api/test";
+        UUID id = service.update(payloadWith(capability("AAI", endpoint))).getCapabilities().getFirst().getId();
+        String before = Files.readString(file);
+        Capability renamed = capability("Monitoring", endpoint);
+        renamed.setId(id);
+
+        assertRejected(service, renamed, "capabilities[0].capability_type cannot change from AAI"
+                + " for an existing id; remove the capability and add a new one");
+        assertEquals(before, Files.readString(file));
+
+        Capability moved = capability("aai", "https://node.eosc-beyond.eu/api/moved");
+        moved.setId(id);
+        assertDoesNotThrow(() -> service.update(payloadWith(moved)));
+    }
+
     private static void assertRejected(EndpointService service, Capability capability, String message) {
         InvalidCapabilitiesException exception = assertThrows(InvalidCapabilitiesException.class,
                 () -> service.update(payloadWith(capability)));

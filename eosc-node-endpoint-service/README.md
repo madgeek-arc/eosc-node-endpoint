@@ -116,7 +116,7 @@ The `ADMIN` authority is currently granted by matching the authenticated user's 
 
 Request and response bodies use the model documented in [../eosc-node-capabilities-model](../eosc-node-capabilities-model).
 
-On `PUT`, every capability must have a non-blank `capability_type` and `endpoint`; otherwise the request is rejected with `400 Bad Request`. Empty or whitespace-only strings are also rejected, in `node_endpoint` and in every capability field; to leave an optional field without a value, send `null` or omit it. Only one capability per `capability_type` is allowed, ignoring case and surrounding spaces. A missing or `null` `protocol` or `status` means `REST` or `OPERATIONAL`. Stored documents that break these rules are still served, but must be fixed in the next `PUT`.
+On `PUT`, every capability must have a non-blank `capability_type` and `endpoint`; otherwise the request is rejected with `400 Bad Request`. Empty or whitespace-only strings are also rejected, in `node_endpoint` and in every capability field; to leave an optional field without a value, send `null` or omit it. Only one capability per `capability_type` is allowed, ignoring case and surrounding spaces. The `capability_type` of a stored `id` cannot be changed; remove the capability and add a new one without an `id`. A missing or `null` `protocol` or `status` means `REST` or `OPERATIONAL`. Stored documents that break these rules are still served, but must be fixed in the next `PUT`.
 
 On `PUT`, `id` is optional. Capabilities without an `id` get one derived from their `capability_type` and `endpoint`, so repeated updates keep the same ids. Provided ids are kept as-is. A document containing two capabilities with the same id, is rejected with `400 Bad Request`.
 

@@ -40,9 +40,11 @@ import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -90,6 +92,7 @@ public class FileBackedEndpointService implements EndpointService {
         validateFields(capabilities);
         assignMissingIds(capabilities);
         validateUniqueIds(capabilities);
+        validateUnchangedTypes(capabilities);
         NodeCapabilities writtenCapabilities = writeFile(capabilities);
         cachedCapabilities = writtenCapabilities;
         cachedAt = clock.instant();
@@ -186,6 +189,55 @@ public class FileBackedEndpointService implements EndpointService {
                 throw new InvalidCapabilitiesException("Duplicate capability id: " + capability.getId());
             }
         }
+    }
+
+    /** An id keeps referring to the same kind of capability for as long as it is stored. */
+    private void validateUnchangedTypes(NodeCapabilities capabilities) {
+        if (capabilities.getCapabilities() == null) {
+            return;
+        }
+
+        Map<UUID, String> storedTypes = storedTypesById();
+        List<Capability> entries = capabilities.getCapabilities();
+        for (int i = 0; i < entries.size(); i++) {
+            Capability capability = entries.get(i);
+            if (capability == null) {
+                continue;
+            }
+            String storedType = storedTypes.get(capability.getId());
+            if (storedType != null && !storedType.trim().equalsIgnoreCase(capability.getCapabilityType().trim())) {
+                throw new InvalidCapabilitiesException("capabilities[" + i + "].capability_type cannot change from "
+                        + storedType.trim() + " for an existing id; remove the capability and add a new one");
+            }
+        }
+    }
+
+    private Map<UUID, String> storedTypesById() {
+        NodeCapabilities stored;
+        try {
+            stored = readFile();
+        } catch (ReadCapabilitiesException e) {
+            // An update must still be able to replace an unreadable file.
+            logger.warn("Could not compare the update with the stored capabilities", e);
+            return Map.of();
+        }
+
+        Map<UUID, String> types = new HashMap<>();
+        if (stored.getCapabilities() == null) {
+            return types;
+        }
+        for (Capability capability : stored.getCapabilities()) {
+            if (capability == null || capability.getCapabilityType() == null) {
+                continue;
+            }
+            UUID id = capability.getId() != null
+                    ? capability.getId()
+                    : Capability.deriveId(capability.getCapabilityType(), capability.getEndpoint());
+            if (id != null) {
+                types.put(id, capability.getCapabilityType());
+            }
+        }
+        return types;
     }
 
     private boolean cacheExpired() {
