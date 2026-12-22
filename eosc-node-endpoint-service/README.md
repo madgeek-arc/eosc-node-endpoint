@@ -109,6 +109,8 @@ The `ADMIN` authority is currently granted by matching the authenticated user's 
 
 ## API
 
+The service does not read the `eosc-node-endpoint-vocabularies` file used by the UI, and accepts `capability_type`, `protocol` and `status` values that are not listed in it.
+
 | Method | Endpoint | Auth required | Description |
 |--------|----------|---------------|-------------|
 | `GET` | `/api/endpoint` | No | Returns the currently stored capability document |
