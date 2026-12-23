@@ -56,12 +56,12 @@ class CapabilityTest {
     }
 
     @Test
-    void setProtocolKeepsExplicitNull() {
+    void setProtocolUsesDefaultForNull() {
         Capability capability = new Capability();
 
         capability.setProtocol((String) null);
 
-        assertNull(capability.getProtocol());
+        assertEquals(Protocol.REST.value(), capability.getProtocol());
     }
 
     @Test
@@ -83,12 +83,12 @@ class CapabilityTest {
     }
 
     @Test
-    void setStatusKeepsExplicitNull() {
+    void setStatusUsesDefaultForNull() {
         Capability capability = new Capability();
 
         capability.setStatus((String) null);
 
-        assertNull(capability.getStatus());
+        assertEquals(Status.OPERATIONAL.value(), capability.getStatus());
     }
 
     @Test

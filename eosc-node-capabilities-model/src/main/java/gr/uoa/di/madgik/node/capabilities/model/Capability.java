@@ -38,7 +38,8 @@ import java.util.UUID;
  *
  * <p>The {@code protocol} and {@code status} fields are intentionally stored as {@link String}
  * values to preserve extensibility. Known values are documented by {@link Protocol} and
- * {@link Status}, but values outside those enums are still accepted and normalized when set.</p>
+ * {@link Status}, but values outside those enums are still accepted and normalized when set.
+ * A missing or {@code null} value means {@code REST} and {@code OPERATIONAL} respectively.</p>
  *
  * <p>The {@code id} is a UUID. When a capability has no id, {@link #deriveId(String, URI)} provides a
  * deterministic name-based (version 5) UUID from its capability type and endpoint. An existing id is never
@@ -164,7 +165,7 @@ public class Capability {
 
     public void setProtocol(String protocol) {
         if (protocol == null) {
-            this.protocol = null;
+            this.protocol = Protocol.REST.value();
             return;
         }
 
@@ -186,7 +187,7 @@ public class Capability {
 
     public void setStatus(String status) {
         if (status == null) {
-            this.status = null;
+            this.status = Status.OPERATIONAL.value();
             return;
         }
 
